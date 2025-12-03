@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Casa Domótica</title>
+
+<!-- Librería de gauges -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+    body {
+        background: #e3e7ea;
+        font-family: Arial, Helvetica, sans-serif;
+        margin: 0;
+        padding: 0;
+    }
+
+    header {
+        background: linear-gradient(90deg, #283e51, #4b79a1);
+        color: white;
+        text-align: center;
+        padding: 25px;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+    }
+
+    h1 {
+        margin: 0;
+        font-size: 42px;
+    }
+
+    h3 {
+        color: #dcdcdc;
+        margin: 5px 0 0 0;
+    }
+
+    .container {
+        display: flex;
+        justify-content: space-around;
+        align-items: stretch;
+        margin-top: 30px;
+        flex-wrap: wrap;
+    }
+
+    .card {
+        width: 280px;
+        background: white;
+        padding: 20px;
+        border-radius: 15px;
+        text-align: center;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+        margin: 10px;
+    }
+
+    .temp {
+        font-size: 40px;
+        font-weight: bold;
+        margin-top: 10px;
+    }
+
+    .cocina { background: #ffd1d1; }
+    .sala { background: #fff0c1; }
+    .master { background: #d1ffd7; }
+    .patio { background: #d1e0ff; }
+    .prom { background: #f2d1ff; }
+
+    .actvent { background: #c7ffd1; }
+    .actheat { background: #ffcfcf; }
+
+    button {
+        background: #4b79a1;
+        color: white;
+        border: none;
+        padding: 10px 18px;
+        border-radius: 10px;
+        cursor: pointer;
+        margin: 5px;
+    }
+
+    .control-panel {
+        text-align: center;
+        margin-top: 20px;
+    }
+
+    .state {
+        font-weight: bold;
+        font-size: 18px;
+        color: #1e3c72;
+    }
+
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Casa Domótica</h1>
+    <h3>Desarrolladores: Freire • Jaya • Congo</h3>
+</header>
+
+
+<!-- =======================
+       MODO AUTOMATICO / MANUAL
+     ======================= -->
+<div class="control-panel">
+    <h2>Modo actual: <span id="mode">--</span></h2>
+    <button onclick="fetch('/modo/auto')">Automático</button>
+    <button onclick="fetch('/modo/manual')">Manual</button>
+</div>
+
+
+<!-- =======================
+       SENSORES HORIZONTALES
+     ======================= -->
+<div class="container">
+
+    <div class="card cocina">
+        <h3>Cocina</h3>
+        <canvas id="g1"></canvas>
+        <div class="temp" id="cocinaT">-- °C</div>
+    </div>
+
+    <div class="card sala">
+        <h3>Sala</h3>
+        <canvas id="g2"></canvas>
+        <div class="temp" id="salaT">-- °C</div>
+    </div>
+
+    <div class="card master">
+        <h3>Dormitorio Master</h3>
+        <canvas id="g3"></canvas>
+        <div class="temp" id="masterT">-- °C</div>
+    </div>
+
+    <div class="card patio">
+        <h3>Patio</h3>
+        <canvas id="g4"></canvas>
+        <div class="temp" id="patioT">-- °C</div>
+    </div>
+
+    <div class="card prom">
+        <h3>Promedio</h3>
+        <canvas id="g5"></canvas>
+        <div class="temp" id="promT">-- °C</div>
+    </div>
+
+</div>
+
+
+<!-- =======================
+       ACTUADORES
+     ======================= -->
+<div class="container">
+
+    <div class="card actvent">
+        <h3>Ventilador (> 25°C)</h3>
+        Estado: <span id="ventState" class="state">--</span><br>
+        <button onclick="fetch('/vent/on')">Encender</button>
+        <button onclick="fetch('/vent/off')">Apagar</button>
+    </div>
+
+    <div class="card actheat">
+        <h3>Calefactor (< 20°C)</h3>
+        Estado: <span id="heatState" class="state">--</span><br>
+        <button onclick="fetch('/heat/on')">Encender</button>
+        <button onclick="fetch('/heat/off')">Apagar</button>
+    </div>
+
+</div>
+
+
+<!-- =======================
+       GAUGES (Diales)
+     ======================= -->
+<script>
+let gauges = {};
+
+function createGauge(id) {
+    gauges[id] = new Chart(document.getElementById(id), {
+        type: 'doughnut',
+        data: {
+            labels: ['Temp', 'Restante'],
+            datasets: [{
+                data: [0, 100],
+                backgroundColor: ['#ff3b3b', '#d4d4d4'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            circumference: 180,
+            rotation: 270,
+            cutout: '70%',
+            plugins: { legend: { display: false } }
+        }
+    });
+}
+
+createGauge("g1");
+createGauge("g2");
+createGauge("g3");
+createGauge("g4");
+createGauge("g5");
+
+function updateGauge(id, value) {
+    gauges[id].data.datasets[0].data[0] = value;
+    gauges[id].data.datasets[0].data[1] = 50 - value;
+    gauges[id].update();
+}
+
+
+// =====================
+//  ACTUALIZACIÓN DATOS
+// =====================
+function updateData() {
+    fetch("/data")
+    .then(res => res.json())
+    .then(data => {
+        document.getElementById("cocinaT").innerText = data.cocina + " °C";
+        document.getElementById("salaT").innerText = data.sala + " °C";
+        document.getElementById("masterT").innerText = data.master + " °C";
+        document.getElementById("patioT").innerText = data.patio + " °C";
+        document.getElementById("promT").innerText = data.promedio + " °C";
+
+        document.getElementById("mode").innerText = data.modo;
+        document.getElementById("ventState").innerText = data.vent ? "Encendido" : "Apagado";
+        document.getElementById("heatState").innerText = data.heat ? "Encendido" : "Apagado";
+
+        // ACTUALIZAR DIALS
+        updateGauge("g1", data.cocina);
+        updateGauge("g2", data.sala);
+        updateGauge("g3", data.master);
+        updateGauge("g4", data.patio);
+        updateGauge("g5", data.promedio);
+    })
+    .catch(err => console.log("Error:", err));
+}
+
+setInterval(updateData, 1500);
+</script>
+
+</body>
+</html>
